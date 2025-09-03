@@ -28,7 +28,8 @@
 	},
 	"dependencies": {
 		"@duckdb/duckdb-wasm": "1.29.1-dev132.0",
-		"@northprint/duckdb-wasm-adapter-svelte": "^0.3.1",
+		"@northprint/duckdb-wasm-adapter-core": "0.3.4",
+		"@northprint/duckdb-wasm-adapter-svelte": "0.3.4",
 		"@tailwindcss/postcss": "^4.1.12",
 		"autoprefixer": "^10.4.21",
 		"bits-ui": "^2.9.6",

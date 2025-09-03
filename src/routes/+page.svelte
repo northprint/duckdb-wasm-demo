@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import maplibregl from 'maplibre-gl';
-	import * as duckdb from '@duckdb/duckdb-wasm';
+	import { db, executeQuery } from '$lib/stores/duckdb';
 	import 'maplibre-gl/dist/maplibre-gl.css';
 
 	interface VendingMachine {
@@ -25,11 +25,10 @@
 	let currentCenter = $state({ lng: 141.33472419328106, lat: 43.06849563508379 });
 	let centerMarker: maplibregl.Marker | null = null;
 	let resultMarkers: maplibregl.Marker[] = [];
-	let connection: duckdb.AsyncDuckDBConnection | null = null;
-	let db: duckdb.AsyncDuckDB | null = null;
-	// let activeTab = $state('query'); // Unused variable
 	let showResultDrawer = $state(false);
+	let showMobileQuery = $state(false);
 	
+	let dbStatus = $state<string>('disconnected');
 	let query = $state(`-- 現在地から最寄りのコカコーラ自販機を検索（空間関数使用）
 SELECT 
   id, lat, lon, operator, vending,
@@ -94,6 +93,14 @@ LIMIT 10`
 		}
 	];
 
+	$effect(() => {
+		const unsubscribe = db.status.subscribe(status => {
+			dbStatus = status;
+		});
+		
+		return () => unsubscribe();
+	});
+
 	onMount(() => {
 		initializeApp();
 	});
@@ -112,60 +119,35 @@ LIMIT 10`
 			.setLngLat([currentCenter.lng, currentCenter.lat])
 			.addTo(map);
 
-		// Add click handler for map
 		map.on('click', (e) => {
-			// Check if click is on a marker by looking for marker elements at click point
-			// const features = map.queryRenderedFeatures(e.point); // Unused variable
 			const target = e.originalEvent.target as HTMLElement | null;
 			const clickedOnMarker = target?.closest('.maplibregl-marker');
 			
-			// Only update center if not clicking on a marker
 			if (!clickedOnMarker) {
 				currentCenter = { lng: e.lngLat.lng, lat: e.lngLat.lat };
 				centerMarker?.setLngLat([currentCenter.lng, currentCenter.lat]);
-				// Update query with new center
 				updateQueryWithNewCenter();
 			}
 		});
 
-		// Initialize DuckDB
 		try {
-			// Select bundle based on browser checks
-			const MANUAL_BUNDLES: duckdb.DuckDBBundles = {
-				mvp: {
-					mainModule: '/node_modules/@duckdb/duckdb-wasm/dist/duckdb-mvp.wasm',
-					mainWorker: '/node_modules/@duckdb/duckdb-wasm/dist/duckdb-browser-mvp.worker.js',
-				},
-				eh: {
-					mainModule: '/node_modules/@duckdb/duckdb-wasm/dist/duckdb-eh.wasm',
-					mainWorker: '/node_modules/@duckdb/duckdb-wasm/dist/duckdb-browser-eh.worker.js',
-				},
-			};
+			await new Promise<void>((resolve) => {
+				const unsubscribe = db.status.subscribe(status => {
+					if (status === 'connected') {
+						unsubscribe();
+						resolve();
+					}
+				});
+			});
 
-			// Select a bundle based on browser checks
-			const bundle = await duckdb.selectBundle(MANUAL_BUNDLES);
+			await executeQuery(`INSTALL spatial`);
+			await executeQuery(`LOAD spatial`);
 
-			// Instantiate the worker
-			const worker = new Worker(bundle.mainWorker!);
-			// Use VoidLogger to suppress console output
-			const logger = new duckdb.VoidLogger();
-			db = new duckdb.AsyncDuckDB(logger, worker);
-			await db.instantiate(bundle.mainModule, bundle.pthreadWorker);
-
-			// Create connection
-			connection = await db.connect();
-
-			// Load spatial extension
-			await connection.query(`INSTALL spatial`);
-			await connection.query(`LOAD spatial`);
-
-			// Load JSON data
 			const response = await fetch('/export.json');
 			const data = await response.json();
 			
-			// Convert OSM elements to table format
 			const vendingMachines = data.elements
-				.filter((element: any) => element.lat && element.lon) // Filter out elements without coordinates
+				.filter((element: any) => element.lat && element.lon)
 				.map((element: any): VendingMachine => ({
 					id: element.id,
 					lat: element.lat,
@@ -177,8 +159,7 @@ LIMIT 10`
 					payment_notes: element.tags?.['payment:notes'] || ''
 				}));
 			
-			// Create table and insert data with geometry column
-			await connection.query(`
+			await executeQuery(`
 				CREATE TABLE vending_machines (
 					id BIGINT,
 					lat DOUBLE,
@@ -192,7 +173,6 @@ LIMIT 10`
 				)
 			`);
 			
-			// Insert data in batches
 			const batchSize = 100;
 			for (let i = 0; i < vendingMachines.length; i += batchSize) {
 				const batch = vendingMachines.slice(i, i + batchSize);
@@ -200,17 +180,14 @@ LIMIT 10`
 					`(${vm.id}, ${vm.lat}, ${vm.lon}, '${vm.amenity.replace(/'/g, "''")}', '${vm.vending.replace(/'/g, "''")}', '${vm.operator.replace(/'/g, "''")}', '${vm.payment_coins.replace(/'/g, "''")}', '${vm.payment_notes.replace(/'/g, "''")}', ST_Point(${vm.lon}, ${vm.lat}))`
 				).join(',');
 				
-				await connection.query(`INSERT INTO vending_machines VALUES ${values}`);
+				await executeQuery(`INSERT INTO vending_machines VALUES ${values}`);
 			}
 			
-			// Get total count
-			const countResult = await connection.query('SELECT COUNT(*) as count FROM vending_machines');
-			totalRecords = countResult.toArray()[0].count;
+			const countResult = await executeQuery('SELECT COUNT(*) as count FROM vending_machines') as any[];
+			totalRecords = countResult[0].count;
 			
 			isDataLoaded = true;
-			
-			// Execute initial query after data is loaded
-			await executeQuery();
+			await runQuery();
 		} catch (error) {
 			alert('Failed to load data: ' + error);
 		}
@@ -236,22 +213,18 @@ LIMIT 10`;
 		query = sample.query.replace(/{lng}/g, lng).replace(/{lat}/g, lat);
 	}
 
-	async function executeQuery() {
-		if (!connection) return;
-		
+	async function runQuery() {
 		isLoading = true;
 		const startTime = performance.now();
 		try {
-			const result = await connection.query(query);
-			queryResult = result.toArray().map((row: any) => row.toJSON());
+			const result = await executeQuery(query) as any[];
+			queryResult = result;
 			queryTime = performance.now() - startTime;
 			
-			// Clear existing result markers
 			resultMarkers.forEach(marker => marker.remove());
 			resultMarkers = [];
 			
-			// Add markers if result contains lat/lon columns
-			// First, add all blue markers (skip index 0)
+			// Add blue markers (skip index 0)
 			queryResult.forEach((row, index) => {
 				if (index > 0 && row.lat && row.lon) {
 					const popup = new maplibregl.Popup({ offset: 25 })
@@ -272,7 +245,7 @@ LIMIT 10`;
 				}
 			});
 			
-			// Then add the green marker (index 0) last so it appears on top
+			// Add green marker (index 0) last so it appears on top
 			if (queryResult.length > 0 && queryResult[0].lat && queryResult[0].lon) {
 				const row = queryResult[0];
 				const popup = new maplibregl.Popup({ offset: 25 })
@@ -292,7 +265,6 @@ LIMIT 10`;
 				resultMarkers.push(marker);
 			}
 
-			// Fit map to show all markers
 			if (queryResult.length > 0 && queryResult[0].lat && queryResult[0].lon) {
 				const bounds = new maplibregl.LngLatBounds();
 				bounds.extend([currentCenter.lng, currentCenter.lat]);
@@ -304,7 +276,6 @@ LIMIT 10`;
 				map.fitBounds(bounds, { padding: 50 });
 			}
 			
-			// Show result drawer
 			showResultDrawer = true;
 		} catch (error) {
 			alert('Query error: ' + error);
@@ -319,14 +290,15 @@ LIMIT 10`;
 		<div class="px-6 py-4">
 			<h1 class="text-2xl font-bold">DuckDB WASMを用いた地理空間情報処理デモ</h1>
 			<p class="text-sm mt-1 text-gray-300">
-				OpenStreetMap自動販売機データ: {totalRecords.toLocaleString()}件
+				OpenStreetMap自動販売機データ: {totalRecords.toLocaleString()}件 | 
+				接続状態: {dbStatus}
 			</p>
 		</div>
 	</header>
 	
-	<div class="flex flex-1 overflow-hidden">
-		<!-- Query Panel -->
-		<div class="w-2/5 bg-white shadow-xl overflow-hidden flex flex-col">
+	<div class="flex flex-1 overflow-hidden relative">
+		<!-- Query Panel (Desktop) -->
+		<div class="hidden md:flex w-full md:w-2/5 bg-white shadow-xl overflow-hidden flex-col">
 			<div class="p-4 bg-gray-50 border-b">
 				<h2 class="text-lg font-semibold text-gray-800">クエリエディタ</h2>
 			</div>
@@ -367,7 +339,7 @@ LIMIT 10`;
 						placeholder="SQLクエリを入力..."
 					></textarea>
 					<button
-						onclick={executeQuery}
+						onclick={runQuery}
 						disabled={isLoading || !isDataLoaded}
 						class="mt-4 w-full px-4 py-3 bg-gradient-to-r from-[#3f7ae7] via-[#783dfa] to-[#8614f2] text-white rounded-lg hover:from-[#356dd5] hover:via-[#6b34e3] hover:to-[#7612d6] disabled:bg-gray-400 disabled:cursor-not-allowed transition-all font-medium shadow-lg hover:shadow-xl"
 					>
@@ -380,10 +352,20 @@ LIMIT 10`;
 		
 		<!-- Map Container -->
 		<div class="flex-1 relative">
+			<!-- Mobile Query Button -->
+			<button
+				onclick={() => showMobileQuery = !showMobileQuery}
+				class="md:hidden absolute top-4 left-4 z-20 bg-white rounded-lg shadow-lg p-3 hover:bg-gray-50 transition-colors"
+				aria-label="クエリパネルを開く"
+			>
+				<svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+					<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
+				</svg>
+			</button>
 			<div bind:this={mapContainer} class="w-full h-full"></div>
 			
 			<!-- Legend -->
-			<div class="absolute top-4 left-4 bg-white rounded-lg shadow-lg p-4 z-10">
+			<div class="absolute top-20 md:top-4 left-4 bg-white rounded-lg shadow-lg p-4 z-10">
 				<h3 class="text-sm font-semibold text-gray-800 mb-2">凡例</h3>
 				<div class="space-y-2 text-sm text-gray-600">
 					<div class="flex items-center gap-2">
@@ -416,7 +398,7 @@ LIMIT 10`;
 		</div>
 		
 		<!-- Result Drawer -->
-		<div class="absolute inset-y-0 right-0 w-1/2 transform transition-transform duration-300 ease-in-out {showResultDrawer ? 'translate-x-0' : 'translate-x-full'} z-20">
+		<div class="absolute inset-y-0 right-0 w-full md:w-1/2 transform transition-transform duration-300 ease-in-out {showResultDrawer ? 'translate-x-0' : 'translate-x-full'} z-20">
 			<div class="h-full bg-white shadow-2xl flex flex-col">
 				<!-- Drawer Header -->
 				<div class="px-6 py-4 bg-gray-50 border-b flex items-center justify-between">
@@ -467,6 +449,70 @@ LIMIT 10`;
 							</table>
 						</div>
 					{/if}
+				</div>
+			</div>
+		</div>
+	</div>
+	
+	<!-- Mobile Query Panel -->
+	<div class="md:hidden fixed inset-0 z-30 transform transition-transform duration-300 ease-in-out {showMobileQuery ? 'translate-x-0' : '-translate-x-full'}">
+		<div class="absolute inset-0 bg-black bg-opacity-50" onclick={() => showMobileQuery = false}></div>
+		<div class="absolute inset-y-0 left-0 w-full max-w-sm bg-white shadow-xl overflow-hidden flex flex-col">
+			<div class="p-4 bg-gray-50 border-b flex items-center justify-between">
+				<h2 class="text-lg font-semibold text-gray-800">クエリエディタ</h2>
+				<button
+					onclick={() => showMobileQuery = false}
+					class="p-2 hover:bg-gray-200 rounded-lg transition-colors"
+					aria-label="閉じる"
+				>
+					<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+						<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+					</svg>
+				</button>
+			</div>
+			
+			<div class="flex-1 p-4 overflow-y-auto">
+				{#if !isDataLoaded}
+					<div class="p-4 bg-yellow-50 border border-yellow-200 rounded-lg">
+						<p class="text-yellow-800">データ読み込み中...</p>
+					</div>
+				{:else if queryResult.length === 0}
+					<div class="p-4 bg-blue-50 border border-blue-200 rounded-lg">
+						<p class="text-blue-800">
+							地図をタップして検索中心点を設定するか、<br>
+							「クエリを実行」ボタンをタップして検索を開始してください。
+						</p>
+					</div>
+				{/if}
+				
+				<div class="mt-4">
+					<h3 class="text-sm font-semibold mb-3 text-gray-700">サンプルクエリ</h3>
+					<div class="grid gap-2">
+						{#each sampleQueries as sample}
+							<button
+								onclick={() => {loadSampleQuery(sample); showMobileQuery = false;}}
+								class="w-full text-left px-4 py-3 bg-white border border-gray-200 rounded-lg hover:bg-gradient-to-r hover:from-blue-50 hover:via-purple-50 hover:to-purple-50 hover:border-purple-300 transition-all text-sm"
+							>
+								{sample.title}
+							</button>
+						{/each}
+					</div>
+				</div>
+				
+				<div class="mt-6">
+					<h3 class="text-sm font-semibold mb-3 text-gray-700">SQLクエリ</h3>
+					<textarea
+						bind:value={query}
+						class="w-full h-64 p-3 border border-gray-300 rounded-lg font-mono text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+						placeholder="SQLクエリを入力..."
+					></textarea>
+					<button
+						onclick={() => {runQuery(); showMobileQuery = false;}}
+						disabled={isLoading || !isDataLoaded}
+						class="mt-4 w-full px-4 py-3 bg-gradient-to-r from-[#3f7ae7] via-[#783dfa] to-[#8614f2] text-white rounded-lg hover:from-[#356dd5] hover:via-[#6b34e3] hover:to-[#7612d6] disabled:bg-gray-400 disabled:cursor-not-allowed transition-all font-medium shadow-lg hover:shadow-xl"
+					>
+						{isLoading ? 'クエリ実行中...' : 'クエリを実行'}
+					</button>
 				</div>
 			</div>
 		</div>

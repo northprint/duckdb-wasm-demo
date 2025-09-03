@@ -11,9 +11,12 @@ importers:
       '@duckdb/duckdb-wasm':
         specifier: 1.29.1-dev132.0
         version: 1.29.1-dev132.0
+      '@northprint/duckdb-wasm-adapter-core':
+        specifier: 0.3.4
+        version: 0.3.4(@duckdb/duckdb-wasm@1.29.1-dev132.0)
       '@northprint/duckdb-wasm-adapter-svelte':
-        specifier: ^0.3.1
-        version: 0.3.1(@duckdb/duckdb-wasm@1.29.1-dev132.0)(svelte@5.38.6)
+        specifier: 0.3.4
+        version: 0.3.4(@duckdb/duckdb-wasm@1.29.1-dev132.0)(svelte@5.38.6)
       '@tailwindcss/postcss':
         specifier: ^4.1.12
         version: 4.1.12
@@ -289,13 +292,13 @@ packages:
   '@maplibre/vt-pbf@4.0.3':
     resolution: {integrity: sha512-YsW99BwnT+ukJRkseBcLuZHfITB4puJoxnqPVjo72rhW/TaawVYsgQHcqWLzTxqknttYoDpgyERzWSa/XrETdA==}
 
-  '@northprint/duckdb-wasm-adapter-core@0.3.1':
-    resolution: {integrity: sha512-dw7cLKnt9sh88IJk/ZPavFRA/vfLbDaijeuFXOxYpJ0Dq8iZ0KiuCWlbUdHjrcW7Ncr99zZLoXucYCJybG64hw==}
+  '@northprint/duckdb-wasm-adapter-core@0.3.4':
+    resolution: {integrity: sha512-aaVoD7c0dHEFKk5GOfLb/hVXr2vJxiKVwinIGaoG96s5NETIjvVgC/ii3w1kt/AnBC3CbuZPYwX4ga6CUUIzfg==}
     peerDependencies:
       '@duckdb/duckdb-wasm': ^1.28.0
 
-  '@northprint/duckdb-wasm-adapter-svelte@0.3.1':
-    resolution: {integrity: sha512-JoWnHnX/PSQ1zCytGboc56lrdAAoOoLUgwpw1qmqW+uiVlj+46+iQx/gYRQp/MY6yfI70A9VJUyZ/yg1hTsohQ==}
+  '@northprint/duckdb-wasm-adapter-svelte@0.3.4':
+    resolution: {integrity: sha512-OUik8893ODeK5UIfNML+QbPkgsRdJKOox8tHsH7E8H6T+rFWiBtrRRW06LeZL4afhX502NAX+PkJ3x0ky/4enA==}
     peerDependencies:
       svelte: ^4.0.0 || ^5.0.0
 
@@ -1280,13 +1283,13 @@ snapshots:
       pbf: 4.0.1
       supercluster: 8.0.1
 
-  '@northprint/duckdb-wasm-adapter-core@0.3.1(@duckdb/duckdb-wasm@1.29.1-dev132.0)':
+  '@northprint/duckdb-wasm-adapter-core@0.3.4(@duckdb/duckdb-wasm@1.29.1-dev132.0)':
     dependencies:
       '@duckdb/duckdb-wasm': 1.29.1-dev132.0
 
-  '@northprint/duckdb-wasm-adapter-svelte@0.3.1(@duckdb/duckdb-wasm@1.29.1-dev132.0)(svelte@5.38.6)':
+  '@northprint/duckdb-wasm-adapter-svelte@0.3.4(@duckdb/duckdb-wasm@1.29.1-dev132.0)(svelte@5.38.6)':
     dependencies:
-      '@northprint/duckdb-wasm-adapter-core': 0.3.1(@duckdb/duckdb-wasm@1.29.1-dev132.0)
+      '@northprint/duckdb-wasm-adapter-core': 0.3.4(@duckdb/duckdb-wasm@1.29.1-dev132.0)
       svelte: 5.38.6
     transitivePeerDependencies:
       - '@duckdb/duckdb-wasm'
