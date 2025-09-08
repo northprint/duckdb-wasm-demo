@@ -6,7 +6,9 @@
 
   onMount(async () => {
     const { default: Reveal } = await import("reveal.js");
-    const { default: RevealHighlight } = await import("reveal.js/plugin/highlight/highlight");
+    const { default: RevealHighlight } = await import(
+      "reveal.js/plugin/highlight/highlight"
+    );
 
     const deck = new Reveal({
       hash: true,
@@ -16,7 +18,7 @@
       transition: "slide",
       plugins: [RevealHighlight],
     });
-    
+
     await deck.initialize();
   });
 </script>
@@ -168,10 +170,22 @@ await conn.query("LOAD spatial");
     <section>
       <h3 style="text-transform: none;">mvpとehの違い</h3>
       <ul>
-        <li><strong>mvp</strong>: 軽量版、古いブラウザ対応</li>
-        <li><strong>eh</strong>: 完全版、例外処理対応</li>
+        <li>
+          <strong>mvp (Minimum Viable Product)</strong>
+          <ul>
+            <li>基本版、幅広いブラウザサポート</li>
+            <li>例外処理をJavaScriptで実装</li>
+          </ul>
+        </li>
+        <li>
+          <strong>eh (Exception Handling)</strong>
+          <ul>
+            <li>WebAssembly Exception Handling対応版</li>
+            <li>ネイティブ例外処理で高速動作</li>
+          </ul>
+        </li>
       </ul>
-      <p>selectBundleが環境に応じて自動選択</p>
+      <p>selectBundleがブラウザの機能を検出して自動選択</p>
     </section>
 
     <section>
