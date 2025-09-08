@@ -36,3 +36,6 @@ pnpm-debug.log*
 # Production
 /dist
 EOF < /dev/null
+
+# Claude
+.claude
