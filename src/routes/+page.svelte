@@ -20,6 +20,7 @@
   let queryResult = $state<any[]>([]);
   let isLoading = $state(false);
   let isDataLoaded = $state(false);
+  let isInitializing = $state(true);
   let queryTime = $state<number>(0);
   let totalRecords = $state<number>(0);
   let currentCenter = $state({
@@ -198,8 +199,10 @@ LIMIT 10`,
       totalRecords = countResult[0].count;
 
       isDataLoaded = true;
+      isInitializing = false;
       await runQuery();
     } catch (error) {
+      isInitializing = false;
       alert("Failed to load data: " + error);
     }
   }
@@ -294,6 +297,18 @@ LIMIT 10`;
 </script>
 
 <div class="h-screen flex flex-col bg-gray-50">
+  {#if isInitializing}
+    <div class="fixed inset-0 flex items-center justify-center bg-white/95 z-50">
+      <div class="text-center space-y-4">
+        <div class="animate-spin rounded-full h-16 w-16 border-b-2 border-gray-900 mx-auto"></div>
+        <div>
+          <p class="text-lg font-semibold">DuckDB WASMを初期化しています...</p>
+          <p class="text-sm text-gray-600 mt-2">初回は約30MBのダウンロードが必要です</p>
+          <p class="text-xs text-gray-500 mt-1">2回目以降はキャッシュから高速に読み込まれます</p>
+        </div>
+      </div>
+    </div>
+  {/if}
   <header
     class="bg-gradient-to-r from-gray-900 to-gray-800 text-white shadow-lg"
   >
