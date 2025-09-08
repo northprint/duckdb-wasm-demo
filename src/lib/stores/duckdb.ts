@@ -4,12 +4,12 @@ const config = {
   autoConnect: true,
   bundles: {
     mvp: {
-      mainModule: 'https://cdn.jsdelivr.net/npm/@duckdb/duckdb-wasm@latest/dist/duckdb-mvp.wasm',
-      mainWorker: 'https://cdn.jsdelivr.net/npm/@duckdb/duckdb-wasm@latest/dist/duckdb-browser-mvp.worker.js',
+      mainModule: '/duckdb-mvp.wasm',
+      mainWorker: '/duckdb-browser-mvp.worker.js',
     },
     eh: {
-      mainModule: 'https://cdn.jsdelivr.net/npm/@duckdb/duckdb-wasm@latest/dist/duckdb-eh.wasm', 
-      mainWorker: 'https://cdn.jsdelivr.net/npm/@duckdb/duckdb-wasm@latest/dist/duckdb-browser-eh.worker.js',
+      mainModule: '/duckdb-eh.wasm', 
+      mainWorker: '/duckdb-browser-eh.worker.js',
     },
   },
   events: {
