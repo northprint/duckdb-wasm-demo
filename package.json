@@ -12,7 +12,7 @@
 		"check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch"
 	},
 	"devDependencies": {
-		"@duckdb/duckdb-wasm-shell": "1.29.1-dev132.0",
+		"@duckdb/duckdb-wasm-shell": "1.30.0",
 		"@sveltejs/adapter-auto": "^6.0.0",
 		"@sveltejs/kit": "^2.22.0",
 		"@sveltejs/vite-plugin-svelte": "^6.0.0",
@@ -28,7 +28,7 @@
 		]
 	},
 	"dependencies": {
-		"@duckdb/duckdb-wasm": "1.29.1-dev132.0",
+		"@duckdb/duckdb-wasm": "1.30.0",
 		"@northprint/duckdb-wasm-adapter-core": "0.3.4",
 		"@northprint/duckdb-wasm-adapter-svelte": "0.3.4",
 		"@tailwindcss/postcss": "^4.1.12",
